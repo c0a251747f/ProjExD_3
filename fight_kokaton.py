@@ -108,8 +108,6 @@ class Beam:
         if check_bound(self.rct) == (True, True):
             self.rct.move_ip(self.vx, self.vy)
             screen.blit(self.img, self.rct) 
-        beam = None
-        
 
 
 class Bomb:
@@ -142,6 +140,7 @@ class Bomb:
         self.rct.move_ip(self.vx, self.vy)
         screen.blit(self.img, self.rct)
 
+
 class Score:
     """
     スコアに関するクラス
@@ -170,7 +169,7 @@ def main():
     bird = Bird((300, 200))
     bomb = Bomb((255, 0, 0), 10)
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
-    beam = None  # ゲーム初期化時にはビームは存在しない
+    beams = []  # ゲーム初期化時にはビームは存在しない
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -179,16 +178,18 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                beam = Beam(bird)
+                beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
         for i, bomb in enumerate(bombs):
-            if bomb is not None and beam is not None:
-                if beam.rct.colliderect(bomb.rct):
-                    bombs[i] = None
-                    beam = None
-                    score.value += 1
-                    bird.change_img(6, screen)
+            for bomb in bombs[:]:
+                for beam in beams[:]:
+                    if bomb.rct.colliderect(beam.rct):
+                        bombs.remove(bomb)
+                        beams.remove(beam)
+                        score.value += 1
+                        bird.change_img(6, screen)
+                    break
         
         for bomb in bombs:
             if bomb is not None:
@@ -203,16 +204,15 @@ def main():
         bombs = [bomb for bomb in bombs if bomb is not None]
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        if beam is not None:
-            beam.update(screen)
         for bomb in bombs:   
             bomb.update(screen)
+        for beam in beams:
+            beam.update(screen)
+        beams = [b for b in beams if check_bound(b.rct) == (True, True)]
         score.update(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
-
-
 
 if __name__ == "__main__":
     pg.init()
