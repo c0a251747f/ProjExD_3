@@ -2,12 +2,13 @@ import os
 import random
 import sys
 import time
+import math
 import pygame as pg
 
 
 WIDTH = 1100  # ゲームウィンドウの幅
 HEIGHT = 650  # ゲームウィンドウの高さ
-NUM_OF_BOMBS = 5
+NUM_OF_BOMBS = 15
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -30,10 +31,10 @@ class Bird:
     ゲームキャラクター（こうかとん）に関するクラス
     """
     delta = {  # 押下キーと移動量の辞書
-        pg.K_UP: (0, -5),
-        pg.K_DOWN: (0, +5),
-        pg.K_LEFT: (-5, 0),
-        pg.K_RIGHT: (+5, 0),
+        pg.K_w: (0, -5), #upからwへ変更
+        pg.K_s: (0, +5), #downからsへ変更
+        pg.K_a: (-5, 0), #leftからaへ変更
+        pg.K_d: (+5, 0), #rightからdへ変更
     }
     img0 = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
     img = pg.transform.flip(img0, True, False)  # デフォルトのこうかとん（右向き）
@@ -56,6 +57,7 @@ class Bird:
         self.img = __class__.imgs[(+5, 0)]
         self.rct: pg.Rect = self.img.get_rect()
         self.rct.center = xy
+        self.dire = (+5, 0)
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -77,12 +79,13 @@ class Bird:
             if key_lst[k]:
                 sum_mv[0] += mv[0]
                 sum_mv[1] += mv[1]
-        self.rct.move_ip(sum_mv)
-        if check_bound(self.rct) != (True, True):
-            self.rct.move_ip(-sum_mv[0], -sum_mv[1])
-        if not (sum_mv[0] == 0 and sum_mv[1] == 0):
-            self.img = __class__.imgs[tuple(sum_mv)]
-        screen.blit(self.img, self.rct)
+                self.rct.move_ip(sum_mv)
+            if check_bound(self.rct) != (True, True):
+                self.rct.move_ip(-sum_mv[0], -sum_mv[1])
+            if sum_mv != [0, 0]:
+                self.img = __class__.imgs[tuple(sum_mv)]
+                self.dire = tuple(sum_mv)
+            screen.blit(self.img, self.rct)
 
 
 class Beam:
@@ -94,20 +97,25 @@ class Beam:
         ビーム画像Surfaceを生成する
         引数 bird：ビームを放つこうかとん（Birdインスタンス）
         """
-        self.img = pg.image.load(f"fig/beam.png")
-        self.rct = self.img.get_rect()
-        self.rct.centery = bird.rct.centery
-        self.rct.left = bird.rct.right
-        self.vx, self.vy = +5, 0
+        vx, vy = bird.dire
+        self.vx, self.vy = vx, vy
+
+        img = pg.image.load("fig/beam.png")
+        angle = math.degrees(math.atan2(-vy, vx))
+        self.img = pg.transform.rotozoom(img, angle, 1.0)
+        self.rct = self.img.get_rect(center=(
+            bird.rct.centerx + bird.rct.width * vx // 5,
+            bird.rct.centery + bird.rct.height * vy // 5
+        ))
 
     def update(self, screen: pg.Surface):
         """
         ビームを速度ベクトルself.vx, self.vyに基づき移動させる
         引数 screen：画面Surface
         """
+        self.rct.move_ip(self.vx, self.vy)
         if check_bound(self.rct) == (True, True):
-            self.rct.move_ip(self.vx, self.vy)
-            screen.blit(self.img, self.rct) 
+            screen.blit(self.img, self.rct)
 
 
 class Bomb:
@@ -169,7 +177,6 @@ class Explosion:
     def __init__(self, rct: pg.Rect):
 
         img = pg.image.load("fig/explosion.gif")
-
         self.imgs = [
             img,
             pg.transform.flip(img, True, True)
@@ -202,7 +209,7 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
-            if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
+            if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
                 beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
@@ -214,7 +221,7 @@ def main():
                     score.value += 1
                     bird.change_img(6, screen)
                     explosions.append(Explosion(bomb.rct))
-                break
+                    break
 
         explosions = [e for e in explosions if e.life > 0]
         for e in explosions:
@@ -231,13 +238,13 @@ def main():
                     return
         
         bombs = [bomb for bomb in bombs if bomb is not None]
+        beams = [b for b in beams if check_bound(b.rct) == (True, True)]
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
         for bomb in bombs:   
             bomb.update(screen)
         for beam in beams:
             beam.update(screen)
-        beams = [b for b in beams if check_bound(b.rct) == (True, True)]
         score.update(screen)
         pg.display.update()
         tmr += 1
@@ -248,4 +255,3 @@ if __name__ == "__main__":
     main()
     pg.quit()
     sys.exit()
-    
